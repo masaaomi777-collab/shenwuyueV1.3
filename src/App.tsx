@@ -33,6 +33,7 @@ type View = 'main_menu' | 'summon' | 'hero_dev' | 'game';
 export default function App() {
   const [view, setView] = useState<View>('main_menu');
   const [loading, setLoading] = useState(true);
+  const [prologueEnabled, setPrologueEnabled] = useState(false);
   const [playerState, setPlayerState] = useState<PlayerState>(() => {
     const saved = localStorage.getItem('playerState');
     return saved ? JSON.parse(saved) : INITIAL_PLAYER_STATE;
@@ -52,6 +53,13 @@ export default function App() {
     setView('game');
   };
 
+  const getEffectivePlayerState = (): PlayerState => {
+    if (!prologueEnabled) {
+      return { ...playerState, prologueCompleted: true };
+    }
+    return playerState;
+  };
+
   const handleGameOver = (result: 'win' | 'lose') => {
     if (result === 'win') {
       setPlayerState(prev => ({
@@ -61,14 +69,6 @@ export default function App() {
       }));
     }
     setView('main_menu');
-  };
-
-  const handleReset = () => {
-    if (window.confirm('确定要初始化所有数据吗？（英雄等级、资源、首局状态将重置）')) {
-      setPlayerState(INITIAL_PLAYER_STATE);
-      localStorage.removeItem('playerState');
-      window.location.reload();
-    }
   };
 
   return (
@@ -89,7 +89,7 @@ export default function App() {
         ) : view === 'game' ? (
           <Game 
             levelConfig={selectedLevel} 
-            playerState={playerState} 
+            playerState={getEffectivePlayerState()} 
             onBack={() => setView('main_menu')}
             onGameOver={handleGameOver}
             onPrologueEnd={() => setPlayerState(prev => ({ ...prev, prologueCompleted: true }))}
@@ -101,7 +101,8 @@ export default function App() {
                 <MainMenu 
                   playerState={playerState} 
                   onStart={handleStartGame} 
-                  onReset={handleReset}
+                  prologueEnabled={prologueEnabled}
+                  setPrologueEnabled={setPrologueEnabled}
                 />
               )}
               {view === 'summon' && (

@@ -8,12 +8,13 @@ import { MysticalCarriageCanvas } from './MysticalCarriageCanvas';
 interface MainMenuProps {
   playerState: PlayerState;
   onStart: (level: LevelConfig) => void;
-  onReset: () => void;
+  prologueEnabled: boolean;
+  setPrologueEnabled: (enabled: boolean) => void;
 }
 
 const BG_URL = "/res/UI/bg.png";
 
-export function MainMenu({ playerState, onStart, onReset }: MainMenuProps) {
+export function MainMenu({ playerState, onStart, prologueEnabled, setPrologueEnabled }: MainMenuProps) {
   const [levelIdx, setLevelIdx] = useState(0);
   const currentLevel = LEVELS[levelIdx];
   const isUnlocked = currentLevel.id <= playerState.unlockedLevels;
@@ -118,13 +119,32 @@ export function MainMenu({ playerState, onStart, onReset }: MainMenuProps) {
         </div>
       </div>
 
-      {/* Reset Button (Top Right) */}
-      <button 
-        onClick={onReset}
-        className="absolute top-4 right-4 p-2 bg-red-900/20 text-red-500/60 rounded-lg border border-red-500/20 text-[10px] hover:bg-red-900/40 hover:text-red-500 transition-all z-20"
-      >
-        重置
-      </button>
+      {/* Prologue Toggle & Reset (Top Right) */}
+      <div className="absolute top-4 right-4 flex flex-col items-end gap-2 z-20">
+        <button 
+          onClick={() => setPrologueEnabled(!prologueEnabled)}
+          className={`px-3 py-1.5 rounded-lg border transition-all text-[10px] font-bold tracking-wider flex items-center gap-2 ${
+            prologueEnabled 
+              ? 'bg-blue-900/40 text-blue-400 border-blue-500/50 shadow-[0_0_10px_rgba(59,130,246,0.3)]' 
+              : 'bg-gray-900/40 text-gray-500 border-gray-700/50'
+          }`}
+        >
+          <div className={`w-2 h-2 rounded-full ${prologueEnabled ? 'bg-blue-400 animate-pulse' : 'bg-gray-600'}`} />
+          首局体验: {prologueEnabled ? '开启' : '关闭'}
+        </button>
+        
+        <button 
+          onClick={() => {
+            if (window.confirm('确定要清除所有本地存档吗？')) {
+              localStorage.removeItem('playerState');
+              window.location.reload();
+            }
+          }}
+          className="text-[9px] text-gray-600 hover:text-gray-400 transition-colors px-2 py-1"
+        >
+          清除存档
+        </button>
+      </div>
 
       {/* Decorative Chains */}
       <div className="absolute top-0 left-0 w-32 h-64 pointer-events-none opacity-20">

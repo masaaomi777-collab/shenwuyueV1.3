@@ -9,6 +9,7 @@ import { Joystick } from './Joystick';
 import { assets } from '../game/AssetManager';
 import { GRASS_TEXTURE, SAND_TEXTURE, ROAD_TEXTURE } from '../game/textures';
 import { spineManager, SpineFortress } from '../game/SpineManager';
+import { SkeletonRenderer } from "@esotericsoftware/spine-canvas";
 
 interface GameProps {
   levelConfig: LevelConfig;
@@ -28,6 +29,7 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
   const [assetsLoaded, setAssetsLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const spineFortressRef = useRef<SpineFortress | null>(null);
+  const skeletonRendererRef = useRef<any>(null);
 
   // Initialize engine once
   if (!engineRef.current) {
@@ -63,6 +65,17 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     ]).then(() => {
       console.log('Assets loaded successfully');
       spineFortressRef.current = spineManager.createFortress();
+      
+      // Initialize SkeletonRenderer once
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          skeletonRendererRef.current = new SkeletonRenderer(ctx);
+          skeletonRendererRef.current.triangleRendering = true;
+        }
+      }
+      
       setAssetsLoaded(true);
     }).catch(err => {
       console.error('Failed to load assets:', err);
@@ -395,8 +408,8 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     ctx.save();
     ctx.translate(engine.fortress.x, engine.fortress.y);
     
-    if (spineFortressRef.current) {
-      spineFortressRef.current.render(ctx, 0, 0, engine.fortress.rotation);
+    if (spineFortressRef.current && skeletonRendererRef.current) {
+      spineFortressRef.current.render(ctx, skeletonRendererRef.current, 0, 0, engine.fortress.rotation);
     } else {
       const castleImg = assets.get('castle');
       // Rotate to face forward. Math.PI/2 adjustment assumes image front is at the top.
@@ -443,24 +456,33 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     // Draw monsters
     engine.monsters.forEach(m => {
       const isBoss = m.radius >= 25;
-      let img = null;
       const drawRadius = m.radius * 4;
       
-      if (isBoss) {
-        img = m.isAttacking ? assets.get('boss_1') : assets.get('boss_0');
+      if (m.spine && skeletonRendererRef.current) {
+        // Calculate rotation based on movement direction
+        const dx = engine.fortress.x - m.x;
+        const dy = engine.fortress.y - m.y;
+        // const rotation = Math.atan2(dy, dx); // Original rotation
+        const rotation = 0; // Keep monsters upright as requested
+        m.spine.render(ctx, skeletonRendererRef.current, m.x, m.y, rotation, m.flipX);
       } else {
-        // Simple logic to pick monster image based on ID
-        const monsterIdx = (parseInt(m.id.slice(-1)) || 0) % 2 + 1;
-        img = assets.get(`monster_${monsterIdx}`);
-      }
+        let img = null;
+        if (isBoss) {
+          img = m.isAttacking ? assets.get('boss_1') : assets.get('boss_0');
+        } else {
+          // Simple logic to pick monster image based on ID
+          const monsterIdx = (parseInt(m.id.slice(-1)) || 0) % 2 + 1;
+          img = assets.get(`monster_${monsterIdx}`);
+        }
 
-      if (img) {
-        ctx.drawImage(img, m.x - drawRadius, m.y - drawRadius, drawRadius * 2, drawRadius * 2);
-      } else {
-        ctx.fillStyle = isBoss ? '#991b1b' : '#ef4444';
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, drawRadius, 0, Math.PI * 2);
-        ctx.fill();
+        if (img) {
+          ctx.drawImage(img, m.x - drawRadius, m.y - drawRadius, drawRadius * 2, drawRadius * 2);
+        } else {
+          ctx.fillStyle = isBoss ? '#991b1b' : '#ef4444';
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, drawRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       
       ctx.fillStyle = '#000';

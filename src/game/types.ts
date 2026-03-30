@@ -36,6 +36,9 @@ export interface Monster extends Entity {
   isAttacking: boolean;
   buffs: Buff[];
   deathWhisperStacks?: number;
+  spine?: any; // SpineMonster instance
+  monsterType?: 'M001' | 'M002';
+  flipX?: boolean;
 }
 
 export interface SummonedHero extends Entity {

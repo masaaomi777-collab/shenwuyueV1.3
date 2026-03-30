@@ -1,5 +1,6 @@
 import { LEVELS, UNLOCK_THRESHOLDS, SKILL_TREES } from './constants';
 import { Monster, SummonedHero, Projectile, GridSlot, HeroType, AreaEffect, SkillNode, Buff, LevelConfig, PlayerState, ResourceNode, PlayerCharacter, MaterialCount, Decoration } from './types';
+import { spineManager } from './SpineManager';
 
 export interface FlyingMaterial {
   id: string;
@@ -98,7 +99,7 @@ export class GameEngine {
 
   generateDecorations() {
     const decTypes = ['dec_1', 'dec_2', 'dec_3', 'dec_4'];
-    const count = 120 + Math.floor(Math.random() * 60);
+    const count = 40 + Math.floor(Math.random() * 20);
     
     // Find map bounds
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -298,24 +299,37 @@ export class GameEngine {
       const r = 150 + Math.random() * 100;
       const hp = 80 * hpMult;
       const speed = 35 * speedMult;
-      this.monsters.push({
+      const mType = 'M001'; // 普通小怪（宝箱）
+      const monster: Monster = {
         id: Math.random().toString(),
         x: this.fortress.x + Math.cos(angle) * r,
         y: this.fortress.y + Math.sin(angle) * r,
         hp, maxHp: hp, speed, radius: 12,
-        damage: 10, attackCooldown: 1, lastAttackTime: 0, isAttacking: false, buffs: []
-      });
+        damage: 10, attackCooldown: 1, lastAttackTime: 0, isAttacking: false, buffs: [],
+        monsterType: mType,
+        spine: spineManager.createMonster(mType, 0.12),
+        flipX: Math.random() > 0.5
+      };
+      if (monster.spine) monster.spine.setAnimation('run', true);
+      this.monsters.push(monster);
     }
     const eliteHp = (type === 'boss' ? 5000 : 1000) * hpMult;
     const eliteSpeed = 20 * speedMult;
-    this.monsters.push({
+    // 精英怪恢复为 M002
+    const mType = 'M002';
+    const elite: Monster = {
       id: Math.random().toString(),
       x: this.fortress.x,
       y: this.fortress.y - 200,
       hp: eliteHp, maxHp: eliteHp,
       speed: eliteSpeed, radius: 25,
-      damage: 50, attackCooldown: 2, lastAttackTime: 0, isAttacking: false, buffs: []
-    });
+      damage: 50, attackCooldown: 2, lastAttackTime: 0, isAttacking: false, buffs: [],
+      monsterType: mType,
+      spine: spineManager.createMonster(mType, type === 'boss' ? 0.3 : 0.2),
+      flipX: Math.random() > 0.5
+    };
+    if (elite.spine) elite.spine.setAnimation('run', true);
+    this.monsters.push(elite);
   }
 
   updatePrologue(dt: number) {
@@ -442,8 +456,13 @@ export class GameEngine {
         attackCooldown: 2,
         lastAttackTime: 0,
         isAttacking: false,
-        buffs: []
+        buffs: [],
+        monsterType: 'M001',
+        spine: spineManager.createMonster('M001', 0.12),
+        flipX: Math.random() > 0.5
       });
+      const lastM = this.monsters[this.monsters.length - 1];
+      if (lastM.spine) lastM.spine.setAnimation('run', true);
     }
   }
 
@@ -489,6 +508,11 @@ export class GameEngine {
       
       m.speed = 40 * speedMult * (this.levelConfig?.monsterSpeedMult || 1);
 
+      // Update Spine
+      if (m.spine) {
+        m.spine.update(dt);
+      }
+
       if (m.hp <= 0) {
         this.monsters.splice(i, 1);
         if (dropCoins) {
@@ -520,9 +544,11 @@ export class GameEngine {
         m.x += (dx / dist) * m.speed * dt;
         m.y += (dy / dist) * m.speed * dt;
         m.isAttacking = false;
+        if (m.spine) m.spine.setAnimation('run', true);
       } else {
         m.isAttacking = true;
         if (this.lastTime - m.lastAttackTime > m.attackCooldown * 1000) {
+          if (m.spine) m.spine.playRandomSkill();
           let damageTaken = m.damage;
           if (this.fortressDamageReduction > 0) {
             damageTaken *= (1 - this.fortressDamageReduction);
@@ -570,13 +596,20 @@ export class GameEngine {
           const spawnDist = Math.min(dist, 300 + Math.random() * 200);
           const hp = (50 + this.level * 10) * (this.levelConfig.monsterHpMult || 1);
           const speed = (40 + Math.random() * 10) * (this.levelConfig.monsterSpeedMult || 1);
+          // 波次中的怪也统一使用 M001（宝箱）
+          const mType = 'M001';
           this.monsters.push({
             id: Math.random().toString(),
             x: this.fortress.x + (dx/dist)*spawnDist + (Math.random()-0.5)*200,
             y: this.fortress.y + (dy/dist)*spawnDist + (Math.random()-0.5)*200,
             hp, maxHp: hp, speed, radius: 12,
-            damage: 5 + this.level, attackCooldown: 1, lastAttackTime: 0, isAttacking: false, buffs: []
+            damage: 5 + this.level, attackCooldown: 1, lastAttackTime: 0, isAttacking: false, buffs: [],
+            monsterType: mType,
+            spine: spineManager.createMonster(mType, 0.12),
+            flipX: Math.random() > 0.5
           });
+          const lastM = this.monsters[this.monsters.length - 1];
+          if (lastM.spine) lastM.spine.setAnimation('run', true);
         }
       }
     }
