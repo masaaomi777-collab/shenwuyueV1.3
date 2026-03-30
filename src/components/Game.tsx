@@ -9,7 +9,7 @@ import { Joystick } from './Joystick';
 import { assets } from '../game/AssetManager';
 import { GRASS_TEXTURE, SAND_TEXTURE, ROAD_TEXTURE } from '../game/textures';
 import { spineManager, SpineFortress } from '../game/SpineManager';
-import { SkeletonRenderer } from "@esotericsoftware/spine-canvas";
+import * as spine from "@esotericsoftware/spine-canvas";
 
 interface GameProps {
   levelConfig: LevelConfig;
@@ -32,7 +32,7 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
   const skeletonRendererRef = useRef<any>(null);
 
   // Initialize engine once
-  if (!engineRef.current) {
+  if (assetsLoaded && !engineRef.current) {
     engineRef.current = new GameEngine(levelConfig, playerState);
   }
 
@@ -65,17 +65,6 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     ]).then(() => {
       console.log('Assets loaded successfully');
       spineFortressRef.current = spineManager.createFortress();
-      
-      // Initialize SkeletonRenderer once
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          skeletonRendererRef.current = new SkeletonRenderer(ctx);
-          skeletonRendererRef.current.triangleRendering = true;
-        }
-      }
-      
       setAssetsLoaded(true);
     }).catch(err => {
       console.error('Failed to load assets:', err);
@@ -85,9 +74,27 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     });
   }, []);
 
+  // Initialize SkeletonRenderer when canvas is available
+  useEffect(() => {
+    if (assetsLoaded && canvasRef.current && !skeletonRendererRef.current) {
+      const ctx = canvasRef.current.getContext('2d');
+      if (ctx) {
+        try {
+          // Use the imported spine object to ensure correct class access
+          skeletonRendererRef.current = new (spine as any).SkeletonRenderer(ctx);
+          skeletonRendererRef.current.triangleRendering = true;
+          console.log('SkeletonRenderer initialized successfully');
+        } catch (e) {
+          console.error('Failed to initialize SkeletonRenderer:', e);
+        }
+      }
+    }
+  }, [assetsLoaded]);
+
   const decorations = React.useMemo(() => [], []);
 
   useEffect(() => {
+    if (!assetsLoaded || !engineRef.current) return;
     const engine = engineRef.current!;
     engine.onSyncUI = () => {
       setTick(t => t + 1);
@@ -140,7 +147,7 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
     };
     reqId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(reqId);
-  }, [onGameOver, onPrologueEnd]);
+  }, [onGameOver, onPrologueEnd, assetsLoaded]);
 
   const getElementColor = (type: HeroType) => {
     switch (type) {
@@ -156,10 +163,10 @@ export function Game({ levelConfig, playerState, onBack, onGameOver, onPrologueE
 
   const draw = (time: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !engineRef.current) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const engine = engineRef.current!;
+    const engine = engineRef.current;
 
     const rect = canvas.getBoundingClientRect();
     if (canvas.width !== rect.width || canvas.height !== rect.height) {
